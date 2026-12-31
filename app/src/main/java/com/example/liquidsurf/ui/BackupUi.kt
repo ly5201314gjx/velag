@@ -1,0 +1,119 @@
+package com.example.liquidsurf.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.example.liquidsurf.data.BackupContent
+import com.example.liquidsurf.data.BackupManager
+import com.example.liquidsurf.data.LocalStore
+import com.example.liquidsurf.ui.glass.GlassBackdrop
+import com.example.liquidsurf.ui.theme.AppTheme
+
+/** "18 Dec 2026, 21:04" in the app's language. */
+internal fun backupDate(at: Long, lang: String): String =
+    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, Languages.locale(lang)).format(java.util.Date(at))
+
+internal fun backupSize(bytes: Long, lang: String): String =
+    if (bytes >= 1024 * 1024) "%.1f MB".format(Languages.locale(lang), bytes / 1048576.0) else "${(bytes / 1024).coerceAtLeast(1)} KB"
+
+/** Settings → Backup & Restore. */
+@Composable
+internal fun ColumnScope.BackupPage(onOpenPage: (String) -> Unit) {
+    val c = AppTheme.colors
+    val store = LocalStore.current
+    val backup = store.backup
+    if (!backup.available) {
+        Group { PaddedRow { Text("Backups are made from the main profile. Switch to it under Profiles to back up or restore.", style = AppTheme.type.callout, color = c.secondaryLabel) } }
+        return
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) backup.saveTo(uri)
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) backup.open(uri) }
+
+    GroupLabel("File Backup")
+    Group {
+        ActionRow("Save to File…", Icons.Rounded.FileUpload) {
+            save.launch("liquidsurf-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".json")
+        }
+        RowDivider()
+        ActionRow("Restore from File…", Icons.Rounded.FileDownload) { pick.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
+    }
+    Note("Anyone who has the file can read what is in it.")
+
+    GroupLabel("What Is in a Backup")
+    Note("All your open tabs, pinned tabs and groups, bookmarks, reading list, history, Start Page, highlights and notes, settings, site permissions, hidden items, watched pages, and extensions with their settings.")
+    Note("Never in it: private tabs, cookies and website sign-ins, downloaded files, extra profiles, and passwords. Saved passwords and form data stay on this phone in the encrypted password manager.")
+    Spacer(Modifier.height(10.dp))
+    Group { ActionRow("Saved Passwords", Icons.AutoMirrored.Rounded.KeyboardArrowRight) { onOpenPage("passwords") } }
+}
+
+/** What is in a backup, as label and count; only what there is. */
+internal fun backupCounts(b: BackupContent): List<Pair<String, Int>> = listOf(
+    "Open Tabs" to b.tabs.tabs.size, "Tab Groups" to b.tabs.groups.size, "Bookmarks" to b.bookmarks.size, "Reading List" to b.reading.size,
+    "Pages in History" to b.history.size, "Highlights" to b.highlights.size,
+    "Extensions & Scripts" to b.scripts.size + b.extensions.size, "Settings" to b.settings.size + b.own.size,
+).filter { it.second > 0 }
+
+/** The backup's questions and its progress card: the offer after signing in, what is about to come back, how it goes. Over every screen. */
+@Composable
+internal fun BackupDialogs(backup: BackupManager, backdrop: GlassBackdrop, overPage: Boolean, onShowTabs: () -> Unit) {
+    val c = AppTheme.colors
+    val lang = LocalLang.current
+    // velag（浏览器）: online accounts are removed, so there is no "backup on your account" offer any more.
+    // Restoring is only started from a file the person picks under Settings → Backup & Restore.
+
+    backup.review?.let { b ->
+        AppDialog(
+            onDismiss = { backup.cancelReview() }, title = "Restore This Backup?",
+            message = if (b.at > 0L) I18n.fmt("Made {date}", lang, "date" to backupDate(b.at, lang)) else null,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    backupCounts(b).forEach { (label, n) ->
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(label, style = AppTheme.type.subhead, color = c.label, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                            Text(grouped(n.toLong(), lang), style = AppTheme.type.subhead, color = c.secondaryLabel)
+                        }
+                    }
+                }
+                Text("Your settings change to the ones in the backup. Everything else is added to what is here: nothing you have is deleted, and your open tabs stay open.", style = AppTheme.type.footnote, color = c.secondaryLabel)
+            },
+            actions = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DialogButton("Cancel", filled = false, tint = c.label, modifier = Modifier.weight(1f)) { backup.cancelReview() }
+                    DialogButton("Restore", filled = true, tint = c.accent, modifier = Modifier.weight(1f)) { backup.restore() }
+                }
+            },
+        )
+    }
+
+    JobCard(backup.job.collectAsState().value, backup.result, backdrop, flat = if (overPage) null else if (c.isDark) c.elevated else Color.White, onCancel = backup::cancel, onClose = backup::close, onRetry = backup::tryAgain, onShowTabs = onShowTabs)
+}

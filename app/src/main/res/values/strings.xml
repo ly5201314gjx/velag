@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">velag（浏览器）</string>
+    <string name="shortcut_new_tab">新建标签页</string>
+    <string name="shortcut_new_private">新建隐私标签页</string>
+    <string name="shortcut_search">搜索</string>
+    <string name="widget_hint">搜索或输入网址</string>
+    <string name="media_playing">正在播放媒体</string>
+    <string name="pip_back">后退 10 秒</string>
+    <string name="pip_forward">前进 10 秒</string>
+    <string name="media_play">播放</string>
+    <string name="media_pause">暂停</string>
+    <string name="media_channel">媒体播放</string>
+    <string name="media_tap">点击返回 LiquidSurf</string>
+    <string name="widget_favorites_empty">在起始页添加收藏后即可在此显示。</string>
+    <string name="widget_description">搜索栏。拉高可添加您喜爱的网站。</string>
+    <string name="media_private">隐私标签页</string>
+</resources>
