@@ -163,7 +163,7 @@
 
 ```text
 app/src/main/
-├── java/com/example/liquidsurf/
+├── java/…/
 │   ├── MainActivity.kt          # 入口：启动模式、会话恢复、主题
 │   ├── data/                    # 设置、书签 / 历史、下载、密码库、会话等
 │   ├── ui/                      # 浏览器界面与各类玻璃卡片、设置页、阅读模式
