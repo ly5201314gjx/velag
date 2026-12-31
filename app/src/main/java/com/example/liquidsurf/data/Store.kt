@@ -22,6 +22,8 @@ class BrowserStore(context: Context) {
     val profile = Profiles.current(context)
     private val data = Profiles.data(context, profile)
     val library = Library(context.applicationContext, data, Profiles.database(profile))
+    /** The reading shelf (阅读书架): books, novels and folders, kept next to the library. */
+    val bookshelf = Bookshelf(context.applicationContext, data)
     val session = Session(data)
     val favorites = FavoritesStore(prefs).also { f ->
         val app = context.applicationContext
@@ -284,6 +286,8 @@ class AppSettings(private val prefs: SharedPreferences) {
     var startAutoSuggest by mutableStateOf(prefs.getBoolean("startAutoSuggest", true)); private set
     var startFrequent by mutableStateOf(prefs.getBoolean("startFrequent", false)); private set
     var startReading by mutableStateOf(prefs.getBoolean("startReading", false)); private set
+    /** Fixed "阅读书架" entry on the Start Page (can be hidden in Settings → Start Page). */
+    var startShelf by mutableStateOf(prefs.getBoolean("startShelf", true)); private set
     var startBookmarks by mutableStateOf(prefs.getBoolean("startBookmarks", false)); private set
     var startNews by mutableStateOf(prefs.getBoolean("startNews", true)); private set
     var startTileNames by mutableStateOf(prefs.getBoolean("startTileNames", true)); private set
@@ -469,6 +473,7 @@ class AppSettings(private val prefs: SharedPreferences) {
         startAutoSuggest = prefs.getBoolean("startAutoSuggest", true)
         startFrequent = prefs.getBoolean("startFrequent", false)
         startReading = prefs.getBoolean("startReading", false)
+        startShelf = prefs.getBoolean("startShelf", true)
         startBookmarks = prefs.getBoolean("startBookmarks", false)
         startNews = prefs.getBoolean("startNews", true)
         startTileNames = prefs.getBoolean("startTileNames", true)
@@ -501,6 +506,7 @@ class AppSettings(private val prefs: SharedPreferences) {
     fun updateStartAutoSuggest(v: Boolean) { startAutoSuggest = v; putBool("startAutoSuggest", v) }
     fun updateStartFrequent(v: Boolean) { startFrequent = v; putBool("startFrequent", v) }
     fun updateStartReading(v: Boolean) { startReading = v; putBool("startReading", v) }
+    fun updateStartShelf(v: Boolean) { startShelf = v; putBool("startShelf", v) }
     fun updateStartBookmarks(v: Boolean) { startBookmarks = v; putBool("startBookmarks", v) }
     fun updateStartNews(v: Boolean) { startNews = v; putBool("startNews", v) }
     fun updateStartTileNames(v: Boolean) { startTileNames = v; putBool("startTileNames", v) }
@@ -647,6 +653,7 @@ class AppSettings(private val prefs: SharedPreferences) {
         updateStartAutoSuggest(true)
         updateStartFrequent(false)
         updateStartReading(false)
+        updateStartShelf(true)
         updateStartBookmarks(false)
         updateStartNews(true)
         updateStartTileNames(true)

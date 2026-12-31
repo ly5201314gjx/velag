@@ -3,6 +3,7 @@ package com.example.liquidsurf.ui
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -114,7 +115,7 @@ fun NavSwipeHandler(
             committed = true
             val t = target!!
             if (t == NavTarget.Leave) { doIt.value(t); navigated = true; return@PredictiveBackHandler }
-            state.progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 380f))
+            state.progress.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 300f))
             // Landed: the picture covers the page while the real one loads under it.
             state.cover.snapTo(1f)
             state.progress.snapTo(0f)
@@ -128,7 +129,7 @@ fun NavSwipeHandler(
                         drawn.value()
                         still.value()
                     }
-                    state.cover.animateTo(0f, tween(180))
+                    state.cover.animateTo(0f, tween(230, easing = FastOutSlowInEasing))
                 } finally {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { state.cover.snapTo(0f) }
                     state.active = false

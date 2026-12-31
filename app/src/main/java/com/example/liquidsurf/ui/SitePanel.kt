@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
@@ -117,49 +119,51 @@ fun SitePanel(
             .background(Color.Black.copy(alpha = if (c.isDark) 0.18f else 0.08f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
     ) {
+        // A compact card that grows out of the site icon on the left of the address bar, never a full-width sheet:
+        // it leaves most of the page visible so what you toggle can be seen behind it.
         Column(
-            (if (top != null) Modifier.align(Alignment.TopCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = 12.dp)
-            else Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, bottom = BarMargin + OneLineBarHeight + 14.dp))
+            (if (top != null) Modifier.align(Alignment.TopStart).navigationBarsPadding().padding(start = 10.dp, end = 62.dp, top = top + 6.dp, bottom = 12.dp)
+            else Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+                .padding(start = 10.dp, end = 62.dp, bottom = BarMargin + OneLineBarHeight + 10.dp))
                 .graphicsLayer {
                     // Grows out of the site icon at the left of the address bar (above it, or below it at the top).
                     val a = appear()
-                    alpha = a; val s = 0.88f + 0.12f * a; scaleX = s; scaleY = s
-                    transformOrigin = TransformOrigin(0.12f, if (top != null) 0f else 1f)
+                    alpha = a; val s = 0.86f + 0.14f * a; scaleX = s; scaleY = s
+                    transformOrigin = TransformOrigin(0.06f, if (top != null) 0f else 1f)
                 }
-                .fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .liquidGlass(backdrop, chromeGlass(c.isDark).copy(blur = 16.dp), corner = 26.dp)
+                .widthIn(max = 340.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .liquidGlass(backdrop, chromeGlass(c.isDark).copy(blur = 16.dp), corner = 22.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 // Scrolls when it is taller than the room it has (small screens, many extensions).
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             // Header: the site and its connection.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(contentAlignment = Alignment.Center) {
-                    SiteIcon(tab.url, Modifier.size(36.dp), corner = 10.dp, fetch = true, iconPadding = 4.dp)
+                    SiteIcon(tab.url, Modifier.size(28.dp), corner = 8.dp, fetch = true, iconPadding = 3.dp)
                     if (com.example.liquidsurf.web.Extensions.active(tab.url, tab.incognito).isNotEmpty()) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp).size(11.dp).clip(CircleShape)
+                            Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp).size(9.dp).clip(CircleShape)
                                 .background(Color(0xFFFF3B30)).border(1.5.dp, c.elevated, CircleShape),
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(host, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(host, style = AppTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (secure) Icons.Rounded.Lock else Icons.Rounded.LockOpen, null, tint = if (secure) c.secondaryLabel else Color(0xFFFF9F0A), modifier = Modifier.size(12.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (secure) "Secure connection" else "Not secure", style = AppTheme.type.caption, color = c.secondaryLabel)
+                        Icon(if (secure) Icons.Rounded.Lock else Icons.Rounded.LockOpen, null, tint = if (secure) c.secondaryLabel else Color(0xFFFF9F0A), modifier = Modifier.size(10.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(if (secure) "Secure connection" else "Not secure", style = AppTheme.type.caption2, color = c.secondaryLabel)
                     }
                 }
             }
             // Running extensions first: the red dot on the site icon leads straight to this card, with
             // one live switch per extension for this site (flipping it reloads so it takes effect at once).
             if (com.example.liquidsurf.web.Extensions.matching(tab.url).isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill).padding(vertical = 4.dp)) {
                     SiteExtensions(tab.url, tab.incognito, onManage = { onDismiss(); ExtInstall.openPage?.invoke() }, onChange = { tab.webView.reload() })
                 }
             }
@@ -167,32 +171,32 @@ fun SitePanel(
             tab.media?.let { m ->
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill)
-                        .clickable { onDismiss(); playInLiquidTube(ctx, tab, m) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill)
+                        .clickable { onDismiss(); playInLiquidTube(ctx, tab, m) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LiquidTubeIcon(Modifier.size(28.dp))
-                    Spacer(Modifier.width(10.dp))
+                    LiquidTubeIcon(Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         I18n.tr("Play in LiquidTube", lang) + (m.title?.let { " · $it" } ?: ""),
-                        style = AppTheme.type.callout.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             // Ads and trackers blocked here, with the switch for this site.
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                    .background(if (adsOn) Color(0xFF30D158).copy(alpha = 0.16f) else c.fill).padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(if (adsOn) Color(0xFF30D158).copy(alpha = 0.16f) else c.fill).padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Shield, null, tint = if (adsOn) Color(0xFF30D158) else c.secondaryLabel, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
+                Icon(Icons.Rounded.Shield, null, tint = if (adsOn) Color(0xFF30D158) else c.secondaryLabel, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(I18n.fmt("{n} ads and trackers blocked here", lang, "n" to blocked),
-                        style = AppTheme.type.callout.copy(fontWeight = FontWeight.SemiBold), color = c.label)
-                    Text("Ad blocking for this site", style = AppTheme.type.caption, color = c.secondaryLabel)
-                    Text("Privacy Report ›", style = AppTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = c.accent,
-                        modifier = Modifier.padding(top = 2.dp).clickable { onDismiss(); onReport() })
+                        style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Ad blocking for this site", style = AppTheme.type.caption2, color = c.secondaryLabel, maxLines = 1)
+                    Text("Privacy Report ›", style = AppTheme.type.caption2.copy(fontWeight = FontWeight.SemiBold), color = c.accent,
+                        modifier = Modifier.padding(top = 1.dp).clickable { onDismiss(); onReport() })
                 }
                 Switch(
                     checked = adsOn,
@@ -201,25 +205,26 @@ fun SitePanel(
                         SitePrefs.set(host, SitePrefs.ADS, if (on) SitePrefs.ON else SitePrefs.OFF)
                         tab.webView.reload()
                     },
+                    modifier = Modifier.scale(0.82f),
                     enabled = com.example.liquidsurf.web.WebPrefs.adBlock,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF30D158), checkedThumbColor = Color.White, checkedBorderColor = Color(0xFF30D158),
                         uncheckedThumbColor = Color.White, uncheckedTrackColor = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), uncheckedBorderColor = Color.Transparent),
                 )
             }
             // Text size for this site.
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
                 fun set(v: Int) { zoom = v; SitePrefs.set(host, SitePrefs.ZOOM, v); tab.applyZoom() }
-                Box(Modifier.size(56.dp, 46.dp).clickable(enabled = zoom > 25) { set(stepZoom(zoom, -1)) }, contentAlignment = Alignment.Center) {
-                    Text(LETTER_A, fontSize = 13.sp, color = if (zoom > 25) c.label else c.tertiaryLabel)
+                Box(Modifier.size(44.dp, 36.dp).clickable(enabled = zoom > 25) { set(stepZoom(zoom, -1)) }, contentAlignment = Alignment.Center) {
+                    Text(LETTER_A, fontSize = 11.sp, color = if (zoom > 25) c.label else c.tertiaryLabel)
                 }
-                Text(I18n.fmt("Text {n}%", lang, "n" to zoom), style = AppTheme.type.callout.copy(fontWeight = FontWeight.SemiBold),
+                Text(I18n.fmt("Text {n}%", lang, "n" to zoom), style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold),
                     color = c.label, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Box(Modifier.size(56.dp, 46.dp).clickable(enabled = zoom < 500) { set(stepZoom(zoom, 1)) }, contentAlignment = Alignment.Center) {
-                    Text(LETTER_A, fontSize = 21.sp, color = if (zoom < 500) c.label else c.tertiaryLabel)
+                Box(Modifier.size(44.dp, 36.dp).clickable(enabled = zoom < 500) { set(stepZoom(zoom, 1)) }, contentAlignment = Alignment.Center) {
+                    Text(LETTER_A, fontSize = 17.sp, color = if (zoom < 500) c.label else c.tertiaryLabel)
                 }
             }
             // Reader, Desktop, Translate, Find.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PanelTile("Reader", Icons.AutoMirrored.Rounded.ChromeReaderMode, tab.readerMode, Modifier.weight(1f)) { onDismiss(); tab.toggleReader() }
                 PanelTile("Desktop", Icons.Rounded.DesktopWindows, tab.desktopSite, Modifier.weight(1f)) {
                     // Remembered for the site (its m., www. and mobile hosts), not just this time.
@@ -231,7 +236,7 @@ fun SitePanel(
                 PanelTile("Find", Icons.Rounded.FindInPage, false, Modifier.weight(1f)) { onDismiss(); onFind() }
             }
             // Hide items on this site, and its cookie banners.
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill)) {
                 var hidden by remember(host) { mutableIntStateOf(com.example.liquidsurf.web.HiddenItems.count(host)) }
                 tab.pageMedia?.let { m ->
                     PanelRow("Video Controls", MediaControls_label(m.rate)) { onDismiss(); onMediaControls() }
@@ -246,18 +251,19 @@ fun SitePanel(
                                 com.example.liquidsurf.web.HiddenItems.clear(host); hidden = 0
                                 com.example.liquidsurf.web.PageCleaner.refresh(); tab.webView.reload()
                             }
-                        }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        }.padding(horizontal = 10.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                    ) { Text("Show Hidden Items", style = AppTheme.type.callout, color = c.accent) }
+                    ) { Text("Show Hidden Items", style = AppTheme.type.footnote, color = c.accent) }
                 }
                 if (st.pipVideos) {
                     RowDivider()
                     var pip by remember(host) { mutableStateOf(SitePrefs.get(host, SitePrefs.PIP) != SitePrefs.OFF) }
-                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Picture-in-Picture", style = AppTheme.type.callout, color = c.label, modifier = Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Picture-in-Picture", style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f))
                         Switch(
                             checked = pip,
                             onCheckedChange = { on -> pip = on; SitePrefs.set(host, SitePrefs.PIP, if (on) SitePrefs.ASK else SitePrefs.OFF) },
+                            modifier = Modifier.scale(0.82f),
                             colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = Color.White, checkedBorderColor = c.accent,
                                 uncheckedThumbColor = Color.White, uncheckedTrackColor = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), uncheckedBorderColor = Color.Transparent),
                         )
@@ -266,10 +272,10 @@ fun SitePanel(
                 if (st.blockCookieBanners) {
                     RowDivider()
                     var banners by remember(host) { mutableStateOf(SitePrefs.get(host, SitePrefs.BANNERS) != SitePrefs.ON) }
-                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Block Cookie Banners", style = AppTheme.type.callout, color = c.label)
-                            Text(if (banners) "Rejected or hidden for you" else "This site shows its own", style = AppTheme.type.caption, color = c.secondaryLabel)
+                            Text("Block Cookie Banners", style = AppTheme.type.footnote, color = c.label)
+                            Text(if (banners) "Rejected or hidden for you" else "This site shows its own", style = AppTheme.type.caption2, color = c.secondaryLabel)
                         }
                         Switch(
                             checked = banners,
@@ -278,6 +284,7 @@ fun SitePanel(
                                 SitePrefs.set(host, SitePrefs.BANNERS, if (on) SitePrefs.ASK else SitePrefs.ON)
                                 com.example.liquidsurf.web.PageCleaner.refresh(); tab.webView.reload()
                             },
+                            modifier = Modifier.scale(0.82f),
                             colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = Color.White, checkedBorderColor = c.accent,
                                 uncheckedThumbColor = Color.White, uncheckedTrackColor = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), uncheckedBorderColor = Color.Transparent),
                         )
@@ -285,7 +292,7 @@ fun SitePanel(
                 }
             }
             // Permissions, pop-ups, stored data: the site's settings.
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill)) {
                 val location = when (SitePrefs.get(host, SitePrefs.LOCATION)) { SitePrefs.ALLOW -> "Allowed"; SitePrefs.BLOCK -> "Blocked"; else -> "Ask" }
                 PanelRow("Location", location, onSiteSettings)
                 RowDivider()
@@ -300,10 +307,10 @@ fun SitePanel(
                             I18n.tr("Its cookies, storage and saved data on this phone are deleted, and you are signed out of it. Other sites are not touched.", lang), "Clear") {
                             com.example.liquidsurf.web.SiteData.clear(host) { stored = 0L; tab.webView.reload() }
                         }
-                    }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    }.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(I18n.fmt("Clear Data for {site}", lang, "site" to host), style = AppTheme.type.callout,
+                    Text(I18n.fmt("Clear Data for {site}", lang, "site" to host), style = AppTheme.type.footnote,
                         color = Color(0xFFFF453A), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -316,22 +323,22 @@ private fun PanelTile(label: String, icon: androidx.compose.ui.graphics.vector.I
     val c = AppTheme.colors
     val fill by animateColorAsState(if (on) c.accent else c.fill, Motion.quick(), label = "tile")
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(fill).clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(13.dp)).background(fill).clickable(onClick = onClick).padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = if (on) Color.White else c.label, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(4.dp))
-        FitText(label, AppTheme.type.caption, if (on) Color.White else c.label, Modifier.fillMaxWidth().padding(horizontal = 2.dp), singleLine = true)
+        Icon(icon, null, tint = if (on) Color.White else c.label, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(3.dp))
+        FitText(label, AppTheme.type.caption2, if (on) Color.White else c.label, Modifier.fillMaxWidth().padding(horizontal = 2.dp), singleLine = true)
     }
 }
 
 @Composable
 private fun PanelRow(title: String, value: String, onClick: () -> Unit) {
     val c = AppTheme.colors
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = AppTheme.type.callout, color = c.label, modifier = Modifier.weight(1f))
-        Text(value, style = AppTheme.type.subhead, color = c.secondaryLabel)
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(20.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (value.isNotEmpty()) Text(value, style = AppTheme.type.caption, color = c.secondaryLabel, maxLines = 1)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(16.dp))
     }
 }
 

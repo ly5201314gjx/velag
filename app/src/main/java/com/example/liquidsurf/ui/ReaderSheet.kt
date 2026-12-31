@@ -19,7 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
@@ -70,11 +73,13 @@ internal fun ReaderChip(backdrop: GlassBackdrop, modifier: Modifier = Modifier, 
 
 /** Reader's Aa sheet: font, size, page colour, line width and spacing, and Listen. Everything is kept for next time. */
 @Composable
-internal fun ReaderSheet(visible: Boolean, tab: BrowserTab, backdrop: GlassBackdrop, bottom: Dp, onDismiss: () -> Unit) {
+internal fun ReaderSheet(visible: Boolean, tab: BrowserTab, backdrop: GlassBackdrop, bottom: Dp, onDismiss: () -> Unit, onAddShelf: () -> Unit = {}, onOpenShelf: () -> Unit = {}) {
     val c = AppTheme.colors
     val st = LocalStore.current.settings
+    val shelf = LocalStore.current.bookshelf
     val look = st.readerLook
     val lang = LocalLang.current
+    val onShelf = shelf.contains(tab.url)
     PopScrim(visible, onDismiss) {
         Column(
             Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = bottom).fillMaxWidth()
@@ -82,6 +87,30 @@ internal fun ReaderSheet(visible: Boolean, tab: BrowserTab, backdrop: GlassBackd
                 .popCard(backdrop, 28.dp, androidx.compose.ui.graphics.TransformOrigin(0.1f, 1f))
                 .padding(16.dp),
         ) {
+            // The reading shelf: add this article / novel right from Reader mode, or jump to the shelf.
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.weight(1f).clip(CircleShape)
+                        .background(if (onShelf) c.accent.copy(alpha = 0.16f) else c.fill)
+                        .border(0.75.dp, if (onShelf) c.accent.copy(alpha = 0.5f) else c.separator.copy(alpha = 0.4f), CircleShape)
+                        .bounceClick(pressedScale = 0.94f, onClick = onAddShelf).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (onShelf) Icons.Rounded.Check else Icons.Rounded.BookmarkAdd, null, tint = c.accent, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (onShelf) "已在书架" else "加入阅读书架", style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1)
+                }
+                Row(
+                    Modifier.clip(CircleShape).background(c.fill)
+                        .border(0.75.dp, c.separator.copy(alpha = 0.4f), CircleShape)
+                        .bounceClick(pressedScale = 0.94f, onClick = onOpenShelf).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = c.label, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("阅读书架", style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1)
+                }
+            }
             SegmentedControl(listOf("Serif", "Sans", "Mono"), look.font) { st.updateReaderLook(look.copy(font = it)) }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

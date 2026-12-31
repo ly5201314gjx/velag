@@ -615,6 +615,8 @@ internal fun ColumnScope.StartPageSettings(onOpenPage: (String) -> Unit) {
             SegmentedControl(listOf("2", "4", "6"), listOf(2, 4, 6).indexOf(st.startFrequentCount).coerceAtLeast(0)) { st.updateStartFrequentCount(listOf(2, 4, 6)[it]) }
         }
         RowDivider()
+        ToggleRow("阅读书架", "网页与小说的书架固定入口", st.startShelf) { st.updateStartShelf(it) }
+        RowDivider()
         ToggleRow("Reading List", "Pages you saved for later", st.startReading) { st.updateStartReading(it) }
         PaddedRow { Text("Items", style = AppTheme.type.callout, color = if (st.startReading) AppTheme.colors.label else AppTheme.colors.tertiaryLabel, modifier = Modifier.weight(1f)) }
         Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {

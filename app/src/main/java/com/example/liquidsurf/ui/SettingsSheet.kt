@@ -248,13 +248,26 @@ fun SettingsScreen(
         
     }
     var shown by remember { mutableStateOf(settingsChain(page)) }
-    val slide = remember { androidx.compose.animation.core.Animatable(0f) }      // how far off-screen the top page is
+    // How far off-screen the top page is, as plain state so `shown` and the offset can change in the same
+    // snapshot: the new page is composed already off-screen (a push) or the old one is kept until it has
+    // slid away (a pop). Nothing is ever drawn a frame late, which is what made returning from a setting blink.
+    var offset by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     androidx.compose.runtime.LaunchedEffect(page) {
         val target = settingsChain(page)
         when {
-            BackSwipe.swapping || target == shown -> { shown = target; slide.snapTo(0f) }
-            target.size > shown.size -> { slide.snapTo(1f); shown = target; slide.animateTo(0f, tween(260)) }
-            else -> { slide.animateTo(1f, tween(220)); shown = target; slide.snapTo(0f) }
+            // Predictive back has already moved the page: just swap, in place.
+            BackSwipe.swapping || target == shown -> { shown = target; offset = 0f }
+            target.size > shown.size -> {
+                shown = target                 // the new page joins the stack, already off-screen
+                offset = 1f
+                androidx.compose.animation.core.animate(initialValue = 1f, targetValue = 0f, animationSpec = Motion.page<Float>()) { v, _ -> offset = v }
+            }
+            else -> {
+                // Going back: the page being left slides off to the right over the page already underneath.
+                androidx.compose.animation.core.animate(initialValue = offset, targetValue = 1f, animationSpec = tween(230, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ -> offset = v }
+                shown = target
+                offset = 0f
+            }
         }
     }
 
@@ -269,10 +282,10 @@ fun SettingsScreen(
                     Modifier.fillMaxSize()
                         .graphicsLayer {
                             val top = layers.lastIndex
-                            val off = if (top > 0) maxOf(slide.value, backProgress()) else 0f
+                            val off = if (top > 0) maxOf(offset, backProgress()) else 0f
                             // No alpha jumps and no movement of the page underneath: the page you land on stays
-                            // perfectly still and opaque, and only the top page slides over it (or away to the right
-                            // when going back). The old moving/flipping layers made returning from a setting blink.
+                            // perfectly still and opaque, and only the top page slides over it (or away to the
+                            // right when going back).
                             when {
                                 i == top -> translationX = size.width * off
                                 i == top - 1 -> { translationX = 0f; alpha = 1f }
@@ -305,6 +318,9 @@ fun SettingsScreen(
                 },
             )
         }
+        // Script manager panels (floating code viewer and AI modify dialog), opened by long-pressing a script.
+        ScriptCodeDialog(onDismiss = { ScriptPanels.codeId = null }, onChanged = { model.current?.takeIf { !it.isBlank }?.webView?.reload() })
+        ScriptAiDialog(onDismiss = { ScriptPanels.aiId = null }, onChanged = { model.current?.takeIf { !it.isBlank }?.webView?.reload() })
     }
     }
 }

@@ -67,6 +67,9 @@ object WebHostBridge {
     /** Open the omnibar as soon as the UI is up (home-screen widget / shortcut "Search"). */
     var openOmniRequest: androidx.compose.runtime.MutableState<Boolean> = androidx.compose.runtime.mutableStateOf(false)
 
+    /** A pinned web app (PWA) is in front: its name while the clean standalone view is showing, null otherwise. */
+    val pwaApp: androidx.compose.runtime.MutableState<String?> = androidx.compose.runtime.mutableStateOf(null)
+
     /** Start voice search as soon as the omnibar opens (home-screen widget's mic). */
     var voiceRequest: Boolean = false
 

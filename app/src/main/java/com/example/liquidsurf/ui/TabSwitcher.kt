@@ -406,8 +406,8 @@ fun TabSwitcher(
             targetState = openGroupId,
             transitionSpec = {
                 if (targetState != null) {
-                    (androidx.compose.animation.fadeIn(tween(220)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.86f, stiffness = 420f), initialScale = 0.88f, transformOrigin = tileOrigin)) togetherWith
-                        androidx.compose.animation.fadeOut(tween(160))
+                    (androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.9f, stiffness = 320f), initialScale = 0.88f, transformOrigin = tileOrigin)) togetherWith
+                        androidx.compose.animation.fadeOut(tween(170))
                 } else {
                     androidx.compose.animation.fadeIn(tween(220)) togetherWith
                         (androidx.compose.animation.fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.9f, transformOrigin = tileOrigin))
@@ -639,7 +639,7 @@ fun TabSwitcher(
                                         val id = src.id
                                         landScope.launch {
                                             land.snapTo(0f)
-                                            land.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 380f, visibilityThreshold = 0.002f))
+                                            land.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 320f, visibilityThreshold = 0.002f))
                                             if (landingId == id) {
                                                 if (ct != null) model.tabs.firstOrNull { it.id == ct }?.let { model.createGroup(src, it) }
                                                 else if (cg != null) model.addToGroup(src, cg)

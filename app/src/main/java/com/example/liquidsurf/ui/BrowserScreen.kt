@@ -110,6 +110,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
@@ -196,6 +197,8 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableStateOf<String?>(null) }
     var libraryOpen by remember { mutableStateOf(false) }
+    // The reading shelf (阅读书架): a full screen like the library, opened from the Start Page, Reader or the menu.
+    var shelfOpen by remember { mutableStateOf(false) }
     // Touch and hold on the address bar or Back/Forward, and a link being previewed.
     var held by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -286,7 +289,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     // A page opened from a notification, the widget or another app is shown, not left behind Settings or another screen.
     androidx.compose.runtime.DisposableEffect(Unit) {
         val close = {
-            settingsOpen = false; settingsPage = null; libraryOpen = false; downloadsOpen = false; menuOpen = false; omniOpen = false
+            settingsOpen = false; settingsPage = null; libraryOpen = false; shelfOpen = false; downloadsOpen = false; menuOpen = false; omniOpen = false
             sitePanelOpen = false; siteSettingsOpen = false; recentOpen = false; sniffOpen = false; sniffPlay = null
         }
         com.example.liquidsurf.web.WebHostBridge.uncover = close
@@ -444,6 +447,8 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     val homeMode = tab?.isBlank == true && !findOpen
     // Slide the address bar down to tuck the navbar away; a handle at the bottom brings it back.
     var chromeHidden by remember { mutableStateOf(false) }
+    // A pinned web app (PWA) opened from its home-screen icon: its name while the clean, app-like view is on.
+    val pwaApp = com.example.liquidsurf.web.WebHostBridge.pwaApp.value
     // Really hidden only where hiding is possible: never on the Start Page, docked, on a locked tab or in Find.
     val barIsHidden = barHidden(chromeHidden, BarPlan.of(store.settings.barLook, store.settings.barTop, store.settings.tabBar, store.settings.tabBarBelow).docked,
         homeMode, model.locked, findOpen)
@@ -495,17 +500,20 @@ internal fun BrowserScreenContent(model: BrowserModel) {
         if (settingsPage != null) settingsPage = up else settingsOpen = false
     }
     val libraryBack = PredictiveBack(libraryOpen) { libraryOpen = false }
+    val shelfBack = PredictiveBack(shelfOpen) { shelfOpen = false }
     val downloadsBack = PredictiveBack(downloadsOpen) { downloadsOpen = false }
     val switcherBack = PredictiveBack(model.switcherOpen) { model.switcherOpen = false }
-    val overlayActive = omniOpen || menuOpen || settingsCover || linkUrl != null || sitePrompt != null || tab?.appOffer != null || siteSettingsOpen || recentOpen || sniffOpen
+    // The site panel counts as an overlay too: while it is open the page must not react to the back gesture or a
+    // swipe — Back closes the card first, as it does for every other panel.
+    val overlayActive = omniOpen || menuOpen || settingsCover || linkUrl != null || sitePrompt != null || tab?.appOffer != null || siteSettingsOpen || recentOpen || sniffOpen || sitePanelOpen || shelfOpen
     // Locked to a tab: nothing else opens (tabs, menu, settings, history, typing an address), and the tab in front
     // stays the locked one whatever tries to change it.
-    LaunchedEffect(model.locked, model.current?.id, model.switcherOpen, omniOpen, menuOpen, settingsOpen, libraryOpen, downloadsOpen, sitePanelOpen, siteSettingsOpen, recentOpen) {
+    LaunchedEffect(model.locked, model.current?.id, model.switcherOpen, omniOpen, menuOpen, settingsOpen, libraryOpen, shelfOpen, downloadsOpen, sitePanelOpen, siteSettingsOpen, recentOpen) {
         if (!model.locked) return@LaunchedEffect
         val t = model.tabs.firstOrNull { it.id == model.lockedId }
         if (t == null) { model.unlockTab(); return@LaunchedEffect }
         if (model.current !== t) model.selectTab(t)
-        model.switcherOpen = false; omniOpen = false; menuOpen = false; settingsOpen = false; libraryOpen = false
+        model.switcherOpen = false; omniOpen = false; menuOpen = false; settingsOpen = false; libraryOpen = false; shelfOpen = false
         downloadsOpen = false; sitePanelOpen = false; siteSettingsOpen = false; recentOpen = false; findOpen = false; hidingOn = false
     }
 
@@ -559,7 +567,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     // While a menu / sheet is up, freeze the glass on the last clean copy: the window now contains
     // the menu itself, and sampling it would feed the glass back into itself.
     val jobShown = store.backup.job.collectAsState().value != null
-    val frozen = rememberUpdatedState(overlayActive || libraryOpen || downloadsOpen || reveal.active || jobShown)
+    val frozen = rememberUpdatedState(overlayActive || libraryOpen || shelfOpen || downloadsOpen || reveal.active || jobShown)
     LaunchedEffect(minimized, tab?.id, tab?.canGoBack) { lastActive[0] = SystemClock.uptimeMillis() }
     LaunchedEffect(view, rootH, model.switcherOpen, tab?.id, tab?.isBlank, plan.top, chromeTopPx) {
         // The Start Page is plain Compose content: the glass refracts it live from its own recorded
@@ -740,7 +748,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     // while anything opened from it shows, nor during a tab swipe or the page flying to its card; the full wait
     // starts again when the finger lifts (barLifts counts the lifts).
     val barBusy = overlayActive || model.switcherOpen || swipe.active || reveal.active || held != null || sitePanelOpen ||
-        mediaOpen || readerSheetOpen || libraryOpen || downloadsOpen || navSwipe.active
+        mediaOpen || readerSheetOpen || libraryOpen || shelfOpen || downloadsOpen || navSwipe.active
     LaunchedEffect(minimized, tab?.id, homeMode, barBusy, store.settings.autoMinimize, store.settings.autoMinimizeSeconds, plan.docked, barTouching, barLifts) {
         if (minimized) { openedByTap = false; return@LaunchedEffect }
         val wait = collapseDelay(minimized, store.settings.autoMinimize, store.settings.autoMinimizeSeconds, openedByTap,
@@ -913,7 +921,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
 
     // Copy the page area of the screen (above the floating bar) — exact pixels, async, no hitch.
     // Never while the page flies to its card: the copy would hold the tab view and the flying picture itself.
-    val blockSnaps = rememberUpdatedState(overlayActive || libraryOpen || downloadsOpen || model.switcherOpen || reveal.active)
+    val blockSnaps = rememberUpdatedState(overlayActive || libraryOpen || shelfOpen || downloadsOpen || model.switcherOpen || reveal.active)
     fun takeShot(full: Boolean, force: Boolean = false) {
         val t = model.current
         val window = view.context.findActivityWindow()
@@ -1151,6 +1159,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                                         // Clipped: its background wash must not spill over the page beside it.
                                         modifier = Modifier.fillMaxSize().clipToBounds(),
                                         preview = side != 0,
+                                        onOpenShelf = { shelfOpen = true },
                                     )
                                 }
                             }
@@ -1205,7 +1214,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                     }
                 }
             }
-            if (tab != null && !findOpen && !hidingOn && !model.locked && !inPip) {
+            if (tab != null && !findOpen && !hidingOn && !model.locked && !inPip && pwaApp == null) {
                 // The bar as one piece at the bottom, or (address bar on top) a top part and the buttons at the bottom.
                 @Composable
                 fun chromePart(part: BarPart, partModifier: Modifier) = BottomChrome(
@@ -1281,13 +1290,34 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                 }
                 // Read through a derived state: the screen recomposes when the handle comes or goes, not on
                 // every frame of the hide spring (the bar's own movement is read in its graphics layer).
-                if (handleShown.value || barIsHidden) {
+                if ((handleShown.value || barIsHidden) && pwaApp == null) {
                     ChromeHandle(
                         visible = barIsHidden,
                         backdrop = backdrop,
                         onShow = { chromeHidden = false },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
+                }
+                // A pinned web app: a tiny glass pill with its name; tap to leave the standalone view.
+                AnimatedVisibility(
+                    pwaApp != null,
+                    enter = fadeIn(Motion.quick()),
+                    exit = fadeOut(Motion.quick()),
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 10.dp),
+                ) {
+                    Row(
+                        Modifier.height(30.dp).clip(CircleShape).liquidGlass(backdrop, chromeGlass(c.isDark))
+                            .bounceClick(pressedScale = 0.9f) {
+                                com.example.liquidsurf.web.WebHostBridge.pwaApp.value = null
+                                com.example.liquidsurf.web.WebHostBridge.uncover?.invoke()
+                            }
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(pwaApp ?: "网页应用", style = AppTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Rounded.Close, "退出应用视图", tint = c.secondaryLabel, modifier = Modifier.size(14.dp))
+                    }
                 }
                 // (The Start Page has no separate search bar any more: its bar is the same one-line bar, above.)
             }
@@ -1296,7 +1326,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
             // Never negative: in the picture-in-picture window the screen is smaller than where the bar was measured.
             val aboveBar = with(density) { (rootH - (if (chromeBottomTopPx > 0) chromeBottomTopPx else rootH)).coerceAtLeast(0).toDp() }
             AnimatedVisibility(
-                tab != null && tab.pageMedia != null && !mediaOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip,
+                tab != null && tab.pageMedia != null && !mediaOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip && pwaApp == null,
                 enter = fadeIn(Motion.quick()) + scaleIn(Motion.soft(), initialScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)),
                 exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = aboveBar + 8.dp),
@@ -1304,9 +1334,9 @@ internal fun BrowserScreenContent(model: BrowserModel) {
             // Resource sniffer + the reading plugin's chip: mini glass chips above the bar; tap to open.
             val readerOffer = tab != null && tab.readerReady && !tab.readerMode &&
                 com.example.liquidsurf.web.BuiltinPlugins.enabled(com.example.liquidsurf.web.BuiltinPlugins.READER_AUTO) &&
-                !readerSheetOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip
+                !readerSheetOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip && pwaApp == null
             val sniffChipOn = tab != null && com.example.liquidsurf.web.Sniffer.enabled && tab.sniffed.isNotEmpty() &&
-                !sniffOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip
+                !sniffOpen && !model.locked && !hidingOn && !findOpen && !homeMode && !inPip && pwaApp == null
             Column(
                 Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = aboveBar + 8.dp + (if (tab?.readerMode == true) 46.dp else 0.dp)),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1369,13 +1399,18 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                 }
             }
             AnimatedVisibility(
-                tab != null && tab.readerMode && !readerSheetOpen && !model.locked && !hidingOn && !findOpen && !inPip,
+                tab != null && tab.readerMode && !readerSheetOpen && !model.locked && !hidingOn && !findOpen && !inPip && pwaApp == null,
                 enter = fadeIn(Motion.quick()) + scaleIn(Motion.soft(), initialScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)),
                 exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.7f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)),
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = aboveBar + 8.dp),
             ) { ReaderChip(backdrop) { readerSheetOpen = true } }
             latestNonNull(tab)?.let { t ->
-                ReaderSheet(readerSheetOpen && tab != null, t, backdrop, bottom = aboveBar + 8.dp) { readerSheetOpen = false }
+                ReaderSheet(
+                    readerSheetOpen && tab != null, t, backdrop, bottom = aboveBar + 8.dp,
+                    onDismiss = { readerSheetOpen = false },
+                    onAddShelf = { store.bookshelf.add(t.url, t.title, kind = if (t.readerMode) "novel" else "web", source = com.example.liquidsurf.web.displayHost(t.url)) },
+                    onOpenShelf = { readerSheetOpen = false; shelfOpen = true },
+                )
                 MediaPanel(mediaOpen && tab != null, t, backdrop, bottom = aboveBar + 8.dp) { mediaOpen = false }
                 SnifferPanel(sniffOpen && tab != null, t, backdrop, bottom = aboveBar + 8.dp, onDismiss = { sniffOpen = false }, onPlay = { r -> sniffPlay = t to r })
             }
@@ -1450,6 +1485,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                 onSiteSettings = { menuOpen = false; siteSettingsOpen = true },
                 onRecent = { menuOpen = false; recentOpen = true },
                 onSniffer = { menuOpen = false; sniffOpen = true },
+                onShelf = { menuOpen = false; shelfOpen = true },
             )
         }
 
@@ -1528,6 +1564,24 @@ internal fun BrowserScreenContent(model: BrowserModel) {
                         }
                     },
                     onDismiss = { libraryOpen = false },
+                )
+            }
+        }
+
+        // Reading shelf (阅读书架) — a full screen, with folders, multi-select and reading progress.
+        AnimatedVisibility(
+            shelfOpen,
+            enter = fadeIn() + androidx.compose.animation.slideInVertically { it / 6 },
+            exit = fadeOut() + androidx.compose.animation.slideOutVertically { it / 6 },
+        ) {
+            Box(Modifier.predictiveBackLook { shelfBack.value }) {
+                ShelfSheet(
+                    onOpen = { url ->
+                        shelfOpen = false
+                        openUrl(url)
+                    },
+                    onDismiss = { shelfOpen = false },
+                    backdrop = backdrop,
                 )
             }
         }
@@ -1671,7 +1725,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
         ExtInstallDialog(if (settingsOpen || model.switcherOpen) tabBackdrop else backdrop)
 
         // Making a backup or bringing one back: its questions, and how far it is.
-        if (store.settings.onboarded) BackupDialogs(store.backup, if (settingsOpen || model.switcherOpen) tabBackdrop else backdrop, overPage = !settingsOpen && !model.switcherOpen && !libraryOpen && !downloadsOpen) {
+        if (store.settings.onboarded) BackupDialogs(store.backup, if (settingsOpen || model.switcherOpen) tabBackdrop else backdrop, overPage = !settingsOpen && !model.switcherOpen && !libraryOpen && !shelfOpen && !downloadsOpen) {
             settingsOpen = false; settingsPage = null; libraryOpen = false; downloadsOpen = false; model.switcherOpen = true
         }
 
@@ -1733,6 +1787,8 @@ internal fun BrowserScreenContent(model: BrowserModel) {
         }
     }
 
+    // The reading shelf sits above the library, so Back closes it first.
+    BackHandler(enabled = shelfOpen) { shelfOpen = false }
     BackHandler(enabled = linkUrl != null) { tab?.longPressedUrl = null }
     BackHandler(enabled = recentOpen) { recentOpen = false }
     BackHandler(enabled = syncCtl?.picking != null) { syncCtl?.picking = null }
@@ -1744,7 +1800,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     BackHandler(enabled = omniOpen) { omniOpen = false }
     // Back in the Reader closes the Reader (it used to leave the app when the page had nothing to go back to).
     BackHandler(enabled = tab?.readerMode == true && !readerSheetOpen && !menuOpen && !omniOpen && !overlayActive &&
-        !model.switcherOpen && !libraryOpen && !downloadsOpen && !findOpen && !sitePanelOpen) { tab?.toggleReader() }
+        !model.switcherOpen && !libraryOpen && !shelfOpen && !downloadsOpen && !findOpen && !sitePanelOpen) { tab?.toggleReader() }
     BackHandler(enabled = menuOpen) { menuOpen = false }
     // Back: step through the page's real history first (checked live, not from cached state, so
     // redirects and link hops always count); then return to the tab it was opened from; only
@@ -1757,7 +1813,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     // would only leave the app (and there is no page ahead), it steps aside so Android plays its own back-to-home.
     NavSwipeHandler(
         state = navSwipe,
-        enabled = !overlayActive && !model.switcherOpen && !libraryOpen && !findOpen && !downloadsOpen && !model.locked &&
+        enabled = !overlayActive && !model.switcherOpen && !libraryOpen && !shelfOpen && !findOpen && !downloadsOpen && !model.locked &&
             (!backLeavesApp || (store.settings.rightEdgeForward && tab?.canGoForward == true)),
         plan = { fromRight ->
             val t = model.current
@@ -1830,7 +1886,7 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     val fromSettings = openedFromSettings
     BackHandler(
         enabled = fromSettings != null && tab?.id == fromSettings.first && !tab.canGoBack &&
-            !overlayActive && !model.switcherOpen && !libraryOpen && !findOpen && !downloadsOpen,
+            !overlayActive && !model.switcherOpen && !libraryOpen && !shelfOpen && !findOpen && !downloadsOpen,
     ) {
         tab?.let { model.closeTab(it); model.finalizeClose() }
         settingsPage = fromSettings?.second
@@ -1962,11 +2018,11 @@ internal fun BrowserScreenContent(model: BrowserModel) {
     // The news feed is open over the Start Page: Back lowers it first.
     // (read through a derived value: the feed moves every frame, the screen must not recompose with it)
     val feedOpen by remember { androidx.compose.runtime.derivedStateOf { feed.progress > 0.5f } }
-    BackHandler(enabled = feedOpen && tab?.isBlank == true && !overlayActive && !libraryOpen && !downloadsOpen && !model.switcherOpen) { feed.closeRequest++ }
+    BackHandler(enabled = feedOpen && tab?.isBlank == true && !overlayActive && !libraryOpen && !shelfOpen && !downloadsOpen && !model.switcherOpen) { feed.closeRequest++ }
     // Locked to a tab: Back only goes back in the page; it never leaves it.
     // Back while the bar is slid away brings it back first (it is registered last, so it is asked before going back
     // a page or leaving the app); menus and sheets over it still close first.
-    BackHandler(enabled = barIsHidden && !overlayActive && !libraryOpen && !downloadsOpen && !model.switcherOpen) { chromeHidden = false }
+    BackHandler(enabled = barIsHidden && !overlayActive && !libraryOpen && !shelfOpen && !downloadsOpen && !model.switcherOpen) { chromeHidden = false }
     BackHandler(enabled = model.locked) { model.current?.takeIf { it.webView.canGoBack() }?.webView?.goBack() }
     // First launch (and "Welcome Tour" in Settings → Help): a walkthrough of the app and its gestures.
     if (!store.settings.onboarded) WelcomeTour(onOpenUrl = { model.newTab(url = it, select = true) }) { store.settings.updateOnboarded(true) }
@@ -2211,22 +2267,34 @@ internal fun UndoBar(
 
 internal fun LocalSyncSend(sync: SyncController?, tab: BrowserTab) { sync?.sendPage(tab.url, tab.title) }
 
-internal fun addToHomeScreen(context: Context, url: String, title: String, favicon: android.graphics.Bitmap?) {
+/**
+ * "Add to Home Screen": a PWA site is pinned as an app (manifest name, icon and start URL, opened in a clean
+ * standalone view); anything else is pinned as a shortcut that opens the light companion browser. The manifest
+ * check runs off the main thread, so the pin request happens a moment after the tap.
+ */
+internal fun addToHomeScreen(context: Context, url: String, title: String, favicon: android.graphics.Bitmap?, pwa: com.example.liquidsurf.web.PwaInfo? = null) {
     if (url.isBlank()) return
-    runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-            .setClassName(context, "com.example.liquidsurf.MainActivity")
-        val icon = if (favicon != null) {
-            androidx.core.graphics.drawable.IconCompat.createWithBitmap(favicon)
-        } else {
-            androidx.core.graphics.drawable.IconCompat.createWithResource(context, com.example.liquidsurf.R.mipmap.ic_launcher)
-        }
-        val shortcut = androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "site_" + url.hashCode())
-            .setShortLabel(title.ifBlank { displayHost(url) }.take(24))
-            .setIcon(icon)
-            .setIntent(intent)
-            .build()
-        androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+    val app = context.applicationContext
+    val ok = com.example.liquidsurf.web.PwaShortcuts.pin(app, url, title, favicon, pwa)
+    val isPwa = pwa?.installable == true
+    val msg = when {
+        !ok -> "无法添加到桌面"
+        isPwa -> "已添加为网页应用：" + (pwa?.startName ?: title)
+        else -> "已添加为快捷方式"
+    }
+    localToast(app, msg, android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/** Detects a PWA manifest for [url] (background) and then pins it; falls back to a plain shortcut. */
+internal fun addToHomeScreenAsync(context: Context, url: String, title: String, favicon: android.graphics.Bitmap?) {
+    if (url.isBlank()) return
+    val app = context.applicationContext
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+    scope.launch {
+        val info = runCatching { com.example.liquidsurf.web.Pwa.detect(url) }.getOrNull()
+        // A PWA's own (largest) icon, when it has one; otherwise the site's favicon.
+        val icon = info?.takeIf { it.installable }?.iconUrl?.takeIf { it.isNotBlank() }?.let { com.example.liquidsurf.web.Pwa.loadIcon(it) }
+        withContext(kotlinx.coroutines.Dispatchers.Main) { addToHomeScreen(app, url, title, icon ?: favicon, info) }
     }
 }
 

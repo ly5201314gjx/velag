@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,13 +43,15 @@ import kotlinx.coroutines.launch
 
 /**
  * The prompts shown by themselves at start-up, styled like LiquidTube's: "Update Available" (checked
- * automatically) and, after a crash, an offer to report it.
+ * automatically) and what is new after an update. A crash is never shown as a prompt.
  */
 @Composable
 fun StartupDialogs(model: BrowserModel) {
     val context = LocalContext.current
     val settings = LocalStore.current.settings
-    var crashPending by remember { mutableStateOf(CrashLog.pending(context)) }
+    // Crash reports are never offered any more: a crash never surfaces as a prompt, and any old marker is
+    // cleared quietly on the next start.
+    LaunchedEffect(Unit) { runCatching { CrashLog.seen(context) } }
     var offer by remember { mutableStateOf<UpdateState.Available?>(null) }
 
     LaunchedEffect(Unit) {
@@ -72,28 +73,15 @@ fun StartupDialogs(model: BrowserModel) {
         if (info != null && info.firstInstallTime != info.lastUpdateTime) news = true else settings.updateNewsSeen(NEWS_VERSION)
     }
 
-    if (news && !crashPending && offer == null) {
+    if (news && offer == null) {
         WhatsNewDialog { settings.updateNewsSeen(NEWS_VERSION); news = false }
     }
 
-    if (crashPending) {
-        CrashDialog(
-            onReport = {
-                val trace = CrashLog.last(context).orEmpty().take(2500)
-                val body = "**What were you doing?**\n\n\nApp: LiquidSurf ${UpdateManager.currentVersion(context)}\n" +
-                    "Android: ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n```\n$trace\n```\n"
-                model.newTab(url = UpdateManager.ISSUES_URL + "/new?title=" + Uri.encode("Crash: ") + "&labels=bug&body=" + Uri.encode(body), select = true)
-                CrashLog.seen(context); crashPending = false
-            },
-            onLater = { CrashLog.seen(context); crashPending = false },
-        )
-    } else {
-        offer?.let { info -> UpdateDialog(info, onLater = { settings.updateSkippedUpdate(info.version); offer = null }) }
-    }
+    offer?.let { info -> UpdateDialog(info, onLater = { settings.updateSkippedUpdate(info.version); offer = null }) }
 }
 
 /** Raise this, and rewrite the dialog below, with each update that has something to show. */
-internal const val NEWS_VERSION = "2.0.3"
+internal const val NEWS_VERSION = "2.4.5"
 
 @Composable
 private fun NewsPicture(@androidx.annotation.DrawableRes image: Int) {
@@ -142,6 +130,14 @@ internal fun WhatsNewDialog(onClose: () -> Unit) {
                     "Swiping in from the right edge could send you forward again. It now always goes back; Right Edge Goes Forward in Settings brings the old way back.")
                 NewsText("Drawing and downloads fixed",
                     "Drawing boards, maps and lists inside a page no longer get pulled into a refresh. Apps and other files keep their real name and type instead of arriving as .bin.")
+                NewsText("阅读书架：把网页和小说收进书架",
+                    "在阅读模式或菜单里点“加入阅读书架”，网页和小说就会出现在起始页的固定入口。书架有封面网格、文件夹、置顶、阅读进度，长按封面可多选后移动、删除或新建文件夹；起始页入口可在设置 → 起始页里隐藏。")
+                NewsText("脚本管理器：长按脚本查看代码、让 AI 修改",
+                    "设置 → 扩展 现在是 Tampermonkey / Violentmonkey 风格的管理器：长按任意脚本可打开可展开的浮动代码面板（完整代码、复制、分享、直接编辑并保存），或让 AI 修改优化后一键应用，也可以删除。")
+                NewsText("网页应用（PWA）与更快的手势",
+                    "菜单里的“添加到主屏幕”会读取网站的清单文件：是 PWA 就按应用名称和图标安装，打开时进入无浏览器界面的独立视图；普通网站仍添加为快捷方式。站点卡片改小更紧凑，返回手势会先关闭它。")
+                NewsText("更顺的动画与更少的打扰",
+                    "重调了按压、切换标签、返回滑动与设置页进退的动画曲线；崩溃后不再弹出提示，Passkey 页面也不会再导致闪退。")
                 Text("New in 2.0.2", style = AppTheme.type.title2, color = c.label, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
                 NewsSection(com.example.liquidsurf.R.drawable.news_backup, "Backups that bring everything back",
                     "Settings → Backup & Restore keeps a copy of your tabs, groups, bookmarks, history, extensions and settings on your account, about once a day, or in a file. Sign in on a new phone and it offers to bring it all back.")
@@ -283,18 +279,5 @@ private fun UpdateDialog(info: UpdateState.Available, onLater: () -> Unit) {
             }
             else -> PromptButtons("Update", ::install, onLater)
         }
-    }
-}
-
-@Composable
-private fun CrashDialog(onReport: () -> Unit, onLater: () -> Unit) {
-    val c = AppTheme.colors
-    PromptCard(onDismiss = onLater) {
-        Text("LiquidSurf Crashed", style = AppTheme.type.title2, color = c.label)
-        Spacer(Modifier.height(8.dp))
-        Text("Sorry about that. Send a report so it can be fixed? It opens a GitHub issue you can read and edit first. No browsing data is included.",
-            style = AppTheme.type.subhead, color = c.secondaryLabel)
-        Spacer(Modifier.height(20.dp))
-        PromptButtons("Report", onReport, onLater)
     }
 }

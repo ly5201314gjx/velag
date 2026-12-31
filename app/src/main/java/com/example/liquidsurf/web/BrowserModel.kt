@@ -407,13 +407,9 @@ class BrowserTab(val id: Long, context: Context, val incognito: Boolean = false)
             setSupportMultipleWindows(true)          // target=_blank / window.open -> new tab
             setGeolocationEnabled(true)
             allowFileAccess = false
-            // Passkeys, for whichever site is open. Untested: password managers may only accept
-            // browsers on Google's trusted list.
-            runCatching {
-                if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_AUTHENTICATION)) {
-                    androidx.webkit.WebSettingsCompat.setWebAuthenticationSupport(this, androidx.webkit.WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER)
-                }
-            }
+            // WebAuthn/passkeys stay off in the WebView: enabling the browser passkey bridge made pages that
+            // ask for a passkey (such as GitHub's "new token" page) crash the app on devices without a
+            // trusted-browser credential provider. Pages fall back to their normal password / code flow.
             // Look like Chrome, not an embedded WebView: Google refuses to sign in inside "; wv" / "Version/4.0" agents.
             userAgentString = userAgentString.replace("; wv", "").replace("Version/4.0 ", "")
             if (incognito) cacheMode = WebSettings.LOAD_NO_CACHE

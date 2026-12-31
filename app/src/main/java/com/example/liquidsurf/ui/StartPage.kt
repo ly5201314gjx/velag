@@ -127,6 +127,8 @@ fun StartPage(
     preview: Boolean = false,
     /** Room for the address bar when it is at the top of the screen (below the status bar). */
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** Opens the reading shelf (阅读书架) from its fixed card on this page. */
+    onOpenShelf: () -> Unit = {},
 ) {
     val c = AppTheme.colors
     val store = LocalStore.current
@@ -388,6 +390,12 @@ fun StartPage(
                             Icon(Icons.Rounded.Close, "Dismiss", tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
                         }
                     }
+                }
+            }
+            // ---- Reading shelf (阅读书架): a fixed entry, hidden in Settings → Start Page.
+            if (st.startShelf) {
+                fullSpan {
+                    ShelfEntryCard(onOpen = onOpenShelf, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             // ---- Most Visited (big cards tinted by each site's icon colour)

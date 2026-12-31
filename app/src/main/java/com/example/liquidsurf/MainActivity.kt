@@ -50,6 +50,13 @@ class MainActivity : ComponentActivity() {
     private val pendingAction = androidx.compose.runtime.mutableStateOf<String?>(null)
     // A URL to open, from a VIEW intent (home-screen shortcut, "open with…", default browser).
     private val pendingUrl = androidx.compose.runtime.mutableStateOf<String?>(null)
+    // A pinned web app (PWA) shortcut: the app's name, to open in the clean standalone view.
+    private val pendingPwa = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun pwaFrom(intent: Intent?): String? =
+        if (intent?.getBooleanExtra(com.example.liquidsurf.web.PwaShortcuts.EXTRA_PWA, false) == true)
+            intent.getStringExtra(com.example.liquidsurf.web.PwaShortcuts.EXTRA_PWA_NAME) ?: ""
+        else null
 
     private fun urlFrom(intent: Intent?): String? {
         // "Share → LiquidSurf": open the link in the shared text, or search for the text itself.
@@ -65,7 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        urlFrom(intent)?.let { pendingUrl.value = it }
+        urlFrom(intent)?.let { pendingUrl.value = it; pendingPwa.value = pwaFrom(intent) }
         actionFrom(intent)?.let { pendingAction.value = it }
     }
 
@@ -239,6 +246,7 @@ class MainActivity : ComponentActivity() {
         // Only a new request: a rebuilt screen, or reopening from Recents, still carries the old intent.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             pendingUrl.value = urlFrom(intent)
+            pendingPwa.value = pwaFrom(intent)
             pendingAction.value = actionFrom(intent)
         }
 
@@ -402,6 +410,9 @@ class MainActivity : ComponentActivity() {
                             if (com.example.liquidsurf.web.UserScripts.isScriptUrl(u) || com.example.liquidsurf.web.ExtLinks.isPackageUrl(u)) {
                                 WebHostBridge.offerInstall?.invoke(u) ?: run { WebHostBridge.pendingInstall = u }
                             } else model.openFromOutside(u)
+                            // A pinned PWA shortcut opens its site in the clean standalone view (no browser chrome).
+                            pendingPwa.value?.let { name -> WebHostBridge.pwaApp.value = name.ifBlank { "网页应用" } }
+                            pendingPwa.value = null
                             pendingUrl.value = null
                         }
                     }

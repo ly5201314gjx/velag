@@ -1,6 +1,7 @@
 package com.example.liquidsurf.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +132,7 @@ private fun KindChip(script: Boolean) {
 
 /** Where it runs, in a few words: "runs on all sites", "youtube.com", "some parts don't work". */
 @Composable
-private fun runsSummary(i: Extensions.Item): String {
+internal fun runsSummary(i: Extensions.Item): String {
     val lang = LocalLang.current
     if (i.broken.isNotEmpty()) return I18n.tr("some parts don't work", lang)
     val hosts = i.runs.map { r -> r.substringAfter("://").substringBefore('/').removePrefix("*.").removePrefix("www.") }.distinct()
@@ -149,6 +150,60 @@ internal fun ColumnScope.ExtensionsPage(onOpenPage: (String) -> Unit, onOpenUrl:
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val items = Extensions.items()
+    // The script whose long-press menu is open.
+    var actionId by remember { mutableStateOf<String?>(null) }
+    // The "install from address" box under the header card.
+    var addOpen by remember { mutableStateOf(false) }
+    // A small summary card at the top: how many scripts / extensions are installed and on.
+    val onCount = items.count { it.enabled }
+    val scriptsCount = items.count { it.script }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.accent.copy(alpha = 0.20f), Color(0xFF6A5CFF).copy(alpha = 0.14f))))
+                .border(0.75.dp, c.accent.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.accent), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AutoStories, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("脚本管理器", style = AppTheme.type.callout.copy(fontWeight = FontWeight.Bold), color = c.label)
+                Text(
+                    "已安装 " + items.size + " 个（脚本 " + scriptsCount + " · 扩展 " + (items.size - scriptsCount) + "）· 已启用 " + onCount,
+                    style = AppTheme.type.caption, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // Quick install: opens the address box further down.
+            Text(
+                "安装脚本", style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+                modifier = Modifier.clip(CircleShape).background(c.accent).bounceClick(pressedScale = 0.9f) { addOpen = !addOpen }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            )
+        }
+    }
+    if (addOpen) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        var url by remember { mutableStateOf("") }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.isDark) Color.White.copy(0.07f) else Color.Black.copy(0.05f))
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+        ) {
+            BasicTextField(url, { url = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                textStyle = AppTheme.type.callout.copy(color = c.label), cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                decorationBox = { inner -> if (url.isEmpty()) Text(SAMPLE_SCRIPT, style = AppTheme.type.callout, color = c.tertiaryLabel, maxLines = 1); inner() })
+        }
+        Spacer(Modifier.height(8.dp))
+        val ok = url.startsWith("https://") || url.startsWith("http://")
+        Box(
+            Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(if (ok && !ExtInstall.busy) c.accent else c.fill)
+                .clickable(enabled = ok && !ExtInstall.busy) { scope.launch { ExtInstall.fromAddress(context, url); addOpen = false } },
+            contentAlignment = Alignment.Center,
+        ) { Text(if (ExtInstall.busy) "Loading…" else "Continue", style = AppTheme.type.headline, color = if (ok) Color.White else c.tertiaryLabel) }
+        Spacer(Modifier.height(6.dp))
+    }
     GroupLabel("内置插件")
     Group {
         BuiltinPlugins.all.forEachIndexed { n, p ->
@@ -198,13 +253,30 @@ internal fun ColumnScope.ExtensionsPage(onOpenPage: (String) -> Unit, onOpenUrl:
         "内置插件随应用提供，无需下载；切换后刷新页面生效。",
         style = AppTheme.type.caption, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
     )
-    GroupLabel("Installed")
+    GroupLabel("已安装脚本与扩展")
+    Text(
+        "长按任意脚本或扩展可查看 / 编辑全部代码、让 AI 修改优化，或删除；点按右侧开关即时启用或停用。",
+        style = AppTheme.type.caption, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+    )
+    Spacer(Modifier.height(6.dp))
     Group {
-        if (items.isEmpty()) Text("Nothing installed yet.", style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(16.dp))
+        if (items.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.AutoStories, null, tint = c.accent, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("还没有安装脚本", style = AppTheme.type.callout.copy(fontWeight = FontWeight.SemiBold), color = c.label)
+                Spacer(Modifier.height(3.dp))
+                Text("从地址或文件安装，或在下方 AI 扩展工坊里让 AI 直接写一个。", style = AppTheme.type.caption, color = c.secondaryLabel,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
         items.forEachIndexed { n, i ->
             if (n > 0) RowDivider()
             Row(
-                Modifier.fillMaxWidth().clickable { ExtNav.selected = i.id; onOpenPage("extension") }.padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                Modifier.fillMaxWidth().bounceClick(pressedScale = 0.985f, onLongClick = { actionId = i.id }) { ExtNav.selected = i.id; onOpenPage("extension") }
+                    .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ExtBadge(i.name, i.id)
@@ -222,8 +294,10 @@ internal fun ColumnScope.ExtensionsPage(onOpenPage: (String) -> Unit, onOpenUrl:
             }
         }
     }
-    GroupLabel("Add")
-    var addOpen by remember { mutableStateOf(false) }
+    actionId?.let { id -> items.firstOrNull { it.id == id }?.let { item ->
+        ScriptActionSheet(item, onDismiss = { actionId = null }, onOpenDetail = { ExtNav.selected = item.id; onOpenPage("extension") }, onChanged = onReload)
+    } }
+    GroupLabel("添加")
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val bytes = withContext(Dispatchers.IO) {
@@ -235,34 +309,15 @@ internal fun ColumnScope.ExtensionsPage(onOpenPage: (String) -> Unit, onOpenUrl:
     }
     Group {
         // The store asks Greasy Fork for listings: not from a private tab.
-        if (!privateNow) { ExtNavRow("Extension Store") { onOpenPage("store") }; RowDivider() }
-        ExtNavRow("Add Script from Address…") { addOpen = true }
+        if (!privateNow) { ExtNavRow("脚本与扩展商店") { onOpenPage("store") }; RowDivider() }
+        ExtNavRow("从网址安装脚本…") { addOpen = true }
         RowDivider()
-        ExtNavRow("Install Extension from File…", trailing = CRX_ZIP) { pick.launch(arrayOf("application/x-chrome-extension", "application/zip", "application/octet-stream")) }
+        ExtNavRow("从文件安装扩展…", trailing = CRX_ZIP) { pick.launch(arrayOf("application/x-chrome-extension", "application/zip", "application/octet-stream")) }
         RowDivider()
-        ExtNavRow("Find Scripts on Greasy Fork") { onOpenUrl(GREASY_FORK) }
-    }
-    if (addOpen) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        var url by remember { mutableStateOf("") }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (c.isDark) Color.White.copy(0.07f) else Color.Black.copy(0.05f))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-        ) {
-            BasicTextField(url, { url = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                textStyle = AppTheme.type.callout.copy(color = c.label), cursorBrush = SolidColor(c.accent),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                decorationBox = { inner -> if (url.isEmpty()) Text(SAMPLE_SCRIPT, style = AppTheme.type.callout, color = c.tertiaryLabel, maxLines = 1); inner() })
-        }
-        Spacer(Modifier.height(8.dp))
-        val ok = url.startsWith("https://") || url.startsWith("http://")
-        Box(
-            Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(if (ok && !ExtInstall.busy) c.accent else c.fill)
-                .clickable(enabled = ok && !ExtInstall.busy) { scope.launch { ExtInstall.fromAddress(context, url); addOpen = false } },
-            contentAlignment = Alignment.Center,
-        ) { Text(if (ExtInstall.busy) "Loading…" else "Continue", style = AppTheme.type.headline, color = if (ok) Color.White else c.tertiaryLabel) }
+        ExtNavRow("在 Greasy Fork 上找脚本") { onOpenUrl(GREASY_FORK) }
     }
     AiExtensionSection(onReload = onReload)
-    Note("Off in private tabs unless you allow it per extension. Scripts can read and change everything on the sites they run on. Chrome extensions work only in part: their page scripts and styles run, their toolbar buttons and background parts don't.")
+    Note("支持 Tampermonkey / Violentmonkey 用户脚本的常用 GM 接口；私密标签页默认不运行，可在每个扩展里单独允许。脚本能读取并修改它运行的网站。Chrome 扩展只能部分工作：页面脚本和样式可以运行，工具栏按钮与后台部分不可用。")
 }
 
 @Composable
@@ -331,6 +386,10 @@ internal fun ColumnScope.ExtensionDetailPage(onBack: () -> Unit) {
     }
     Group {
         if (i.script) {
+            ActionRow("查看 / 编辑代码", null) { ScriptPanels.codeId = i.id }
+            RowDivider()
+            ActionRow("AI 修改 / 优化", null) { ScriptPanels.aiId = i.id }
+            RowDivider()
             var checking by remember { mutableStateOf(false) }
             ActionRow(if (checking) "Checking…" else "Check for Updates", null) {
                 if (!checking) { checking = true; scope.launch {

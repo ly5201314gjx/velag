@@ -40,7 +40,7 @@ enum class QuickAction(val id: String, val label: String) {
 
 /** A row in the ••• menu card. Rows can be held and dragged up or down; the order is saved. */
 enum class MenuBlock(val id: String) {
-    BOOKMARK("bookmark"), READING("reading"), FIND("find"), READER("reader"), TRANSLATE("translate"),
+    BOOKMARK("bookmark"), READING("reading"), SHELF("shelf"), FIND("find"), READER("reader"), TRANSLATE("translate"),
     LISTEN("listen"), STOP_LISTEN("stoplisten"), DESKTOP("desktop"), SNIFFER("sniffer"), KERNEL("kernel"),
     SITE_SETTINGS("site"), COPY_LINK("copy"), WATCH("watch"), LOCK("lock"), ADD_HOME("addhome"), PRINT("print"),
     FORWARD("forward"), LIBRARY("library"), DOWNLOADS("downloads"), RECENT("recent"), EXTENSIONS("extensions"),
@@ -68,7 +68,7 @@ object ToolbarConfig {
     val DEFAULT_SLOTS = listOf(BarAction.BACK, BarAction.FORWARD, BarAction.HOME, BarAction.SHARE)
     val DEFAULT_QUICK = listOf(QuickAction.NEW_TAB, QuickAction.PRIVATE, QuickAction.BOOKMARKS, QuickAction.SHARE)
     val DEFAULT_MENU = listOf(
-        MenuBlock.BOOKMARK, MenuBlock.READING, MenuBlock.FIND, MenuBlock.READER, MenuBlock.TRANSLATE,
+        MenuBlock.BOOKMARK, MenuBlock.READING, MenuBlock.SHELF, MenuBlock.FIND, MenuBlock.READER, MenuBlock.TRANSLATE,
         MenuBlock.LISTEN, MenuBlock.STOP_LISTEN, MenuBlock.DESKTOP, MenuBlock.SNIFFER, MenuBlock.KERNEL,
         MenuBlock.SITE_SETTINGS, MenuBlock.COPY_LINK, MenuBlock.WATCH, MenuBlock.LOCK, MenuBlock.ADD_HOME,
         MenuBlock.PRINT, MenuBlock.FORWARD, MenuBlock.LIBRARY, MenuBlock.DOWNLOADS, MenuBlock.RECENT,

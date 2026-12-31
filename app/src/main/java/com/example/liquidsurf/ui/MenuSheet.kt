@@ -93,6 +93,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -178,6 +179,7 @@ internal fun MenuSheet(
     onSiteSettings: () -> Unit,
     onRecent: () -> Unit,
     onSniffer: () -> Unit,
+    onShelf: () -> Unit = {},
 ) {
     val c = AppTheme.colors
     val context = LocalContext.current
@@ -276,7 +278,7 @@ internal fun MenuSheet(
             val speechNow = com.example.liquidsurf.web.PageSpeaker.state
             val menuOrder = com.example.liquidsurf.data.ToolbarConfig.menu(st.menuOrder)
             fun menuVisible(b: com.example.liquidsurf.data.MenuBlock): Boolean = when (b) {
-                com.example.liquidsurf.data.MenuBlock.BOOKMARK, com.example.liquidsurf.data.MenuBlock.READING,
+                com.example.liquidsurf.data.MenuBlock.BOOKMARK, com.example.liquidsurf.data.MenuBlock.READING, com.example.liquidsurf.data.MenuBlock.SHELF,
                 com.example.liquidsurf.data.MenuBlock.FIND, com.example.liquidsurf.data.MenuBlock.READER,
                 com.example.liquidsurf.data.MenuBlock.TRANSLATE, com.example.liquidsurf.data.MenuBlock.DESKTOP,
                 com.example.liquidsurf.data.MenuBlock.SNIFFER, com.example.liquidsurf.data.MenuBlock.KERNEL,
@@ -361,6 +363,19 @@ internal fun MenuSheet(
                                             com.example.liquidsurf.data.Reader.extract(t.webView) { html -> if (html != null) com.example.liquidsurf.data.Reader.keep(app, url, html) }
                                         } else com.example.liquidsurf.data.Reader.forget(app, url)
                                     }
+                                }
+                            }
+                            com.example.liquidsurf.data.MenuBlock.SHELF -> {
+                                val shelf = LocalStore.current.bookshelf
+                                val onShelf = hasPage && shelf.contains(tab!!.url)
+                                MenuRow(if (onShelf) "已在阅读书架 · 打开书架" else "加入阅读书架", Icons.AutoMirrored.Rounded.MenuBook, enabled = hasPage, longPressBounce = false) {
+                                    onDismiss()
+                                    tab?.let { t ->
+                                        if (!shelf.contains(t.url)) {
+                                            shelf.add(t.url, t.title, kind = if (t.readerMode) "novel" else "web", source = displayHost(t.url))
+                                        }
+                                    }
+                                    onShelf()
                                 }
                             }
                             com.example.liquidsurf.data.MenuBlock.FIND -> MenuRow("Find on Page", Icons.Rounded.FindInPage, enabled = hasPage, longPressBounce = false) {
@@ -448,7 +463,7 @@ internal fun MenuSheet(
                                 }
                             }
                             com.example.liquidsurf.data.MenuBlock.ADD_HOME -> MenuRow("Add to Home Screen", Icons.Rounded.AddToHomeScreen, enabled = hasPage, longPressBounce = false) {
-                                onDismiss(); tab?.let { addToHomeScreen(context, it.url, it.title, it.favicon) }
+                                onDismiss(); tab?.let { addToHomeScreenAsync(context, it.url, it.title, it.favicon) }
                             }
                             com.example.liquidsurf.data.MenuBlock.PRINT -> MenuRow("Print / Save as PDF", Icons.Rounded.Print, enabled = hasPage, longPressBounce = false) {
                                 onDismiss()
